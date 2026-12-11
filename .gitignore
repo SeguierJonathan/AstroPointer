@@ -14,15 +14,13 @@ firmware/.pioenvs/
 firmware/.piolibdeps/
 firmware/include/secrets.h
 
-# --- Android (Gradle / Kotlin) ---
-android/.gradle/
-android/.kotlin/
-android/build/
-android/app/build/
-android/local.properties
-android/captures/
-android/.externalNativeBuild/
-android/.cxx/
+# --- App (HTML/JS + Capacitor) ---
+app/node_modules/
+app/android/.gradle/
+app/android/.kotlin/
+app/android/build/
+app/android/app/build/
+app/android/local.properties
 *.apk
 *.aab
 *.keystore

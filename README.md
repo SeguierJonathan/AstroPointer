@@ -27,7 +27,7 @@ reçoit les consignes en Wi-Fi et pilote deux moteurs pas à pas.
 | Dossier     | Contenu                                             |
 |-------------|-----------------------------------------------------|
 | `firmware/` | Code ESP32 (PlatformIO, Arduino)                    |
-| `android/`  | Application Android (Kotlin) — à générer            |
+| `app/`      | Application Android (HTML/CSS/JS + Capacitor)       |
 | `docs/`     | Architecture, protocole Wi-Fi, câblage              |
 | `hardware/` | Pièces 3D, schémas, nomenclature                    |
 
@@ -47,6 +47,19 @@ cd firmware
 pio run -t upload
 pio device monitor
 ```
+
+## Démarrage rapide (application)
+
+```bash
+cd app
+npm install
+npm run dev      # test dans le navigateur (cocher « Monture simulée »)
+npm run apk      # APK Android
+```
+
+Détails dans [app/README.md](app/README.md).
+
+## Réseau
 
 Le firmware crée par défaut un point d'accès Wi-Fi `AstroPointer` (mdp `astropointer`),
 WebSocket sur `ws://192.168.4.1:81/`.

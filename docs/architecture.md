@@ -4,7 +4,7 @@
 
 **Le téléphone est le cerveau, l'ESP32 est les muscles.**
 
-| Téléphone (Android / Kotlin)                        | ESP32                                     |
+| Téléphone (HTML/JS + Capacitor)                     | ESP32                                     |
 |-----------------------------------------------------|-------------------------------------------|
 | GPS, heure, catalogue d'objets                      | Réception des consignes Wi-Fi             |
 | Calcul RA/Dec → azimut/hauteur (temps sidéral)      | Conversion degrés → pas                   |
@@ -16,19 +16,21 @@ Garder les calculs astronomiques côté téléphone : plus de puissance, plus si
 
 ## Capteurs du téléphone
 
-- `TYPE_ROTATION_VECTOR` d'Android : fusion gyro + accéléro + magnétomètre déjà faite par le système.
-  On en tire azimut (cap) et hauteur (inclinaison) de l'axe de visée.
+- Évènement web `deviceorientationabsolute` (basé sur `TYPE_ROTATION_VECTOR` d'Android : fusion
+  gyro + accéléro + magnétomètre déjà faite par le système). On en tire azimut (cap) et hauteur
+  (inclinaison) de l'axe de visée — voir `app/www/js/sensors.js`.
 - **Attention** : le magnétomètre est perturbé par les moteurs et l'acier à proximité. Prévoir :
   - un alignement sur 1 ou 2 étoiles connues (on pointe à la main, on valide → offset corrigé) ;
   - ensuite, se fier surtout aux pas comptés par l'ESP32, le téléphone servant de vérification.
-- Déclinaison magnétique : Android fournit `GeomagneticField` pour passer du nord magnétique au nord vrai.
+- Déclinaison magnétique : réglage manuel dans l'app (France ≈ +1 à +2° est) pour passer au nord vrai.
 
 ## Calcul astronomique
 
 1. Coordonnées de l'objet : RA/Dec (catalogue Messier, étoiles brillantes) ou éphémérides (Lune, planètes).
 2. Temps sidéral local à partir de l'heure UTC et de la longitude.
 3. Angle horaire → azimut / hauteur via la latitude.
-4. Bibliothèque possible : implémentation maison (formules de Meeus) ou une lib Java d'astronomie.
+4. Implémentation maison dans `app/www/js/astro.js` (formules de Meeus, éléments planétaires JPL),
+   vérifiée sur des évènements connus (équinoxe, pleine/nouvelle lune, oppositions de Jupiter et Mars).
 
 ## Suivi de la rotation terrestre — 2 axes suffisent
 
