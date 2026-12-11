@@ -1,0 +1,32 @@
+# --- OS / éditeurs ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+*.swp
+
+# --- Firmware ESP32 (PlatformIO) ---
+firmware/.pio/
+firmware/.pioenvs/
+firmware/.piolibdeps/
+firmware/include/secrets.h
+
+# --- Android (Gradle / Kotlin) ---
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.externalNativeBuild/
+android/.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# --- Divers ---
+*.log
