@@ -7,7 +7,8 @@
     "dev": "npx --yes serve www -l 5173",
     "sync": "npx cap sync android",
     "open": "npx cap open android",
-    "apk": "npx cap sync android && cd android && gradlew assembleDebug"
+    "apk": "npx cap sync android && cd android && gradlew assembleDebug",
+    "pages": "cd .. && git subtree split --prefix app/www -b gh-pages && git push origin gh-pages"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

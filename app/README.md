@@ -42,6 +42,14 @@ Ou `npm run open` pour ouvrir le projet dans Android Studio et lancer sur un té
 
 Après chaque modification de `www/`, refaire `npm run sync` (inclus dans `npm run apk`).
 
+## Mettre à jour la version en ligne
+
+```bash
+npm run pages        # publie www/ sur la branche gh-pages (après avoir commité)
+```
+
+→ https://seguierjonathan.github.io/AstroPointer/
+
 ## Notes techniques
 
 - La page est servie en `http://localhost` dans l'app (`androidScheme: "http"`) : c'est un contexte
