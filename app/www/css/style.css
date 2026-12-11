@@ -215,6 +215,10 @@ main { flex: 1; position: relative; overflow: hidden; }
 .two .field { margin-bottom: 0; }
 .two input:disabled { opacity: .5; }
 .about { text-align: center; font-size: 12px; }
+.note {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+  background: rgba(245,184,75,.08); border: 1px solid rgba(245,184,75,.3); color: var(--text);
+}
 #loc-info { margin: 0 0 12px; font-size: 13px; }
 
 /* ───── Barre d'onglets ───── */

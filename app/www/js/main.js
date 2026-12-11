@@ -343,6 +343,7 @@ function toast(msg, error = false) {
 // ───────────── Démarrage ─────────────
 applyNight();
 bindSettings();
+$('#web-note').hidden = location.protocol !== 'https:';
 computePositions();
 orient.start();
 connectMount();

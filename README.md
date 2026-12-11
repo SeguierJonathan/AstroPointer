@@ -4,6 +4,9 @@ Monture motorisée pilotée par un téléphone Android qui oriente le téléphon
 (étoile, galaxie, Lune, planète…). Le téléphone calcule où se trouve l'objet ; un ESP32
 reçoit les consignes en Wi-Fi et pilote deux moteurs pas à pas.
 
+**Version en ligne (démo, carte du ciel, monture simulée) :** https://seguierjonathan.github.io/AstroPointer/
+— le pilotage de l'ESP32 se fait depuis l'app Android.
+
 ## Principe
 
 ```

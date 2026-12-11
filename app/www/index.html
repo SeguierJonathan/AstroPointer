@@ -138,6 +138,7 @@
     <section class="view" id="view-settings">
       <div class="card">
         <h3>Connexion</h3>
+        <p class="note" id="web-note" hidden>Version en ligne : le navigateur bloque la connexion à l'ESP32 depuis une page sécurisée (https). Pour piloter la monture, utilise l'app Android ; ici, coche « Monture simulée » pour essayer.</p>
         <label class="field"><span>Adresse de l'ESP32</span><input id="set-host" inputmode="url" placeholder="192.168.4.1:81"></label>
         <label class="field check"><input type="checkbox" id="set-simulate"><span>Monture simulée <small class="muted">pour tester sans matériel</small></span></label>
         <button class="btn small" id="btn-reconnect">Reconnecter</button>
