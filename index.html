@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#05070d">
+  <title>AstroPointer</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="ring"/><path d="M12 5.5l1.6 4.9 4.9 1.6-4.9 1.6L12 18.5l-1.6-4.9L5.5 12l4.9-1.6z" class="spark"/></svg>
+      <span>Astro<b>Pointer</b></span>
+    </div>
+    <div class="status">
+      <span class="chip" id="chip-mount" title="Monture ESP32"><i></i>ESP32</span>
+      <span class="chip" id="chip-sensor" title="Téléphone capteur"><i></i>Tél.</span>
+      <span class="chip" id="chip-gps" title="Position"><i></i>GPS</span>
+      <button class="icon-btn" id="btn-night" title="Mode nuit (rouge)" aria-label="Mode nuit">
+        <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ───────────── Ciel ───────────── -->
+    <section class="view active" id="view-sky">
+      <div class="map-wrap">
+        <canvas id="skymap"></canvas>
+        <div class="map-meta">
+          <div><span class="k">Heure</span><span id="meta-time">--:--</span></div>
+          <div><span class="k">TSL</span><span id="meta-lst">--h--</span></div>
+        </div>
+        <div class="map-legend">
+          <span><i class="lg-phone"></i>Téléphone</span>
+          <span><i class="lg-mount"></i>Monture</span>
+          <span><i class="lg-target"></i>Cible</span>
+        </div>
+      </div>
+
+      <div class="card target" id="target-card">
+        <div class="target-empty">
+          <p>Aucune cible.</p>
+          <p class="muted">Touche un astre sur la carte ou choisis-le dans <a href="#" data-goto="objects">Objets</a>.</p>
+        </div>
+        <div class="target-body">
+          <div class="t-head">
+            <div>
+              <div class="t-kind" id="t-kind">Planète</div>
+              <h2 id="t-name">—</h2>
+            </div>
+            <canvas class="t-badge" id="t-badge" width="88" height="88"></canvas>
+          </div>
+          <div class="t-grid">
+            <div><span class="k">Azimut</span><span class="v" id="t-az">—</span></div>
+            <div><span class="k">Hauteur</span><span class="v" id="t-alt">—</span></div>
+            <div><span class="k">Écart visée</span><span class="v" id="t-sep">—</span></div>
+          </div>
+          <div class="t-hint" id="t-hint"></div>
+          <div class="t-actions">
+            <button class="btn primary" id="btn-goto">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Pointer
+            </button>
+            <button class="btn toggle" id="btn-track" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Suivre
+            </button>
+            <button class="btn danger" data-action="stop">Stop</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── Objets ───────────── -->
+    <section class="view" id="view-objects">
+      <div class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="search" type="search" placeholder="Rechercher : Jupiter, M31, Véga…" autocomplete="off">
+      </div>
+      <div class="filters" id="filters">
+        <button class="pill active" data-filter="all">Tout</button>
+        <button class="pill" data-filter="solar">Système solaire</button>
+        <button class="pill" data-filter="star">Étoiles</button>
+        <button class="pill" data-filter="deep">Ciel profond</button>
+        <label class="pill switch"><input type="checkbox" id="only-visible" checked> Visibles</label>
+      </div>
+      <ul class="objects" id="object-list"></ul>
+    </section>
+
+    <!-- ───────────── Contrôle ───────────── -->
+    <section class="view" id="view-control">
+      <div class="readouts">
+        <div class="ro phone"><span class="k">Téléphone</span><span class="v" id="ro-phone">—</span></div>
+        <div class="ro mount"><span class="k">Monture</span><span class="v" id="ro-mount">—</span></div>
+      </div>
+
+      <div class="card pad-card">
+        <div class="pad">
+          <span></span>
+          <button class="pad-btn" data-axis="alt" data-dir="1" aria-label="Monter"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+          <span></span>
+          <button class="pad-btn" data-axis="az" data-dir="-1" aria-label="Gauche"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button class="pad-stop" data-action="stop">STOP</button>
+          <button class="pad-btn" data-axis="az" data-dir="1" aria-label="Droite"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <span></span>
+          <button class="pad-btn" data-axis="alt" data-dir="-1" aria-label="Descendre"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <span></span>
+        </div>
+        <div class="segmented" id="step">
+          <button data-step="0.1">0,1°</button>
+          <button data-step="1" class="active">1°</button>
+          <button data-step="5">5°</button>
+          <button data-step="15">15°</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Alignement</h3>
+        <ol class="steps">
+          <li>
+            <div><b>Caler sur les capteurs</b><span class="muted">La monture prend la direction mesurée par le téléphone.</span></div>
+            <button class="btn small" id="btn-sync-sensors">Caler</button>
+          </li>
+          <li>
+            <div><b>Affiner sur une étoile</b><span class="muted">Pointe une étoile brillante, centre-la avec les flèches, puis valide.</span></div>
+            <button class="btn small" id="btn-sync-target">Valider</button>
+          </li>
+        </ol>
+      </div>
+
+      <div class="row-actions">
+        <button class="btn ghost" id="btn-park">Parquer (N, horizon)</button>
+        <button class="btn ghost" id="btn-release">Relâcher les moteurs</button>
+      </div>
+    </section>
+
+    <!-- ───────────── Réglages ───────────── -->
+    <section class="view" id="view-settings">
+      <div class="card">
+        <h3>Connexion</h3>
+        <p class="note" id="web-note" hidden>Démo en ligne : pour piloter la vraie monture, connecte-toi au Wi-Fi de l'ESP32 (ou à ton réseau) et ouvre <b>http://192.168.4.1</b> ou <b>http://astropointer.local</b>. Ici, le système est simulé.</p>
+        <dl class="kv">
+          <dt>ESP32</dt><dd id="net-state">—</dd>
+          <dt>Téléphone capteur</dt><dd id="net-phone">—</dd>
+          <dt>Appareils de pilotage</dt><dd id="net-controllers">—</dd>
+        </dl>
+        <label class="field" id="host-field"><span>Adresse de l'ESP32</span><input id="set-host" inputmode="url" placeholder="192.168.4.1"></label>
+        <label class="field check"><input type="checkbox" id="set-simulate"><span>Système simulé <small class="muted">monture + téléphone, pour tester sans matériel</small></span></label>
+        <button class="btn small" id="btn-reconnect">Reconnecter</button>
+      </div>
+
+      <div class="card" id="wifi-card">
+        <h3>Wi-Fi de l'ESP32</h3>
+        <dl class="kv">
+          <dt>Mode actuel</dt><dd id="wifi-current">—</dd>
+          <dt>Adresse</dt><dd id="wifi-address">—</dd>
+        </dl>
+        <div class="segmented wifi-mode" id="wifi-mode">
+          <button data-mode="ap" class="active">Point d'accès</button>
+          <button data-mode="sta">Réseau maison</button>
+        </div>
+        <p class="muted small-text" id="wifi-help"></p>
+        <div id="wifi-sta-fields">
+          <label class="field"><span>Nom du réseau (SSID)</span><input id="wifi-ssid" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          <label class="field"><span>Mot de passe <small class="muted">(vide = inchangé)</small></span><input id="wifi-pass" type="password" autocomplete="off"></label>
+        </div>
+        <button class="btn small primary" id="btn-wifi">Enregistrer et redémarrer l'ESP32</button>
+      </div>
+
+      <div class="card">
+        <h3>Position</h3>
+        <p class="muted" id="loc-info">—</p>
+        <label class="field check"><input type="checkbox" id="set-manual"><span>Saisir la position à la main</span></label>
+        <div class="two">
+          <label class="field"><span>Latitude</span><input id="set-lat" type="number" step="0.0001"></label>
+          <label class="field"><span>Longitude</span><input id="set-lon" type="number" step="0.0001"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Visée</h3>
+        <label class="field"><span>Axe de visée du téléphone</span>
+          <select id="set-axis">
+            <option value="back">Dos du téléphone (caméra)</option>
+            <option value="top">Bord supérieur</option>
+          </select>
+        </label>
+        <label class="field"><span>Déclinaison magnétique (° est +)</span><input id="set-decl" type="number" step="0.1"></label>
+        <label class="field"><span>Correction en suivi toutes les (s)</span><input id="set-track" type="number" min="0.5" step="0.5"></label>
+        <label class="field check"><input type="checkbox" id="set-refraction"><span>Tenir compte de la réfraction</span></label>
+      </div>
+
+      <p class="about muted">AstroPointer 0.2 · <span id="fw-version"></span> calculs embarqués, fonctionne hors ligne.</p>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button class="tab active" data-view="sky">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l1.1 3.4 3.4 1.1-3.4 1.1L12 16.5l-1.1-3.4L7.5 12l3.4-1.1z"/></svg>Ciel
+    </button>
+    <button class="tab" data-view="objects">
+      <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>Objets
+    </button>
+    <button class="tab" data-view="control">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Contrôle
+    </button>
+    <button class="tab" data-view="settings">
+      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Réglages
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
