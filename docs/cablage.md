@@ -12,6 +12,8 @@
 Broches choisies pour éviter les broches de démarrage (0, 2, 12, 15) et les entrées seules (34–39).
 Un 3ᵉ axe éventuel : GPIO 32, 33, 13, 4.
 
+Le bouton **BOOT** (GPIO 0) maintenu à la mise sous tension force le mode point d'accès Wi-Fi.
+
 ## Alimentation
 
 - Chaque 28BYJ-48 tire ~240 mA. **Ne pas alimenter les moteurs par la broche 5 V/VIN de l'ESP32 via l'USB**

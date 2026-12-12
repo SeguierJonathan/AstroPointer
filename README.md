@@ -1,68 +1,64 @@
-# AstroPointer *(nom provisoire)*
+# AstroPointer
 
-Monture motorisée pilotée par un téléphone Android qui oriente le téléphone vers un astre
-(étoile, galaxie, Lune, planète…). Le téléphone calcule où se trouve l'objet ; un ESP32
-reçoit les consignes en Wi-Fi et pilote deux moteurs pas à pas.
-
-**Version en ligne (démo, carte du ciel, monture simulée) :** https://seguierjonathan.github.io/AstroPointer/
-— le pilotage de l'ESP32 se fait depuis l'app Android.
-
-## Principe
+Monture motorisée 2 axes qui oriente un téléphone vers un astre (étoile, galaxie, Lune, planète…).
+Le téléphone fixé sur la monture sert de **capteur** (orientation + GPS) ; on **pilote depuis un autre
+appareil** (PC, tablette, autre téléphone) ; un **ESP32** fait le lien et commande les moteurs.
 
 ```
-┌────────────────────────┐   Wi-Fi (WebSocket JSON)   ┌──────────────────────┐
-│ Téléphone Android      │ ─────────────────────────► │ ESP32                │
-│ • GPS  → lat / lon     │   goto az/alt, jog, stop   │ • serveur WebSocket  │
-│ • heure → temps sidéral│ ◄───────────────────────── │ • 2× AccelStepper    │
-│ • gyro + boussole      │   position, état           │ • ULN2003 ×2         │
-│ • catalogue d'objets   │                            └──────┬───────┬───────┘
-└────────────────────────┘                                   │       │
-                                                     28BYJ-48 AZ   28BYJ-48 ALT
+ Téléphone capteur (app Kotlin)            Appareil de pilotage (navigateur)
+ fixé sur la monture                       PC · tablette · téléphone
+ • orientation (gyro + boussole)           • carte du ciel, catalogue
+ • GPS                                     • pointage, suivi, alignement
+          │  WebSocket                               │  http://192.168.4.1
+          │  orientation 10×/s, GPS                  │  ou http://astropointer.local
+          ▼                                          ▼
+ ┌──────────────────────────────────────────────────────────┐
+ │ ESP32                                                    │
+ │ • sert l'interface de pilotage (web/, en mémoire)        │
+ │ • relaie les données du téléphone vers les pilotes       │
+ │ • exécute les commandes : 2 × 28BYJ-48 via ULN2003       │
+ │ • Wi-Fi : point d'accès OU réseau maison                 │
+ └──────────────────────────────────────────────────────────┘
 ```
 
-1. Le GPS donne la position, l'horloge donne l'heure → calcul de l'**azimut / hauteur** de l'objet.
-2. Les capteurs du téléphone (accéléro + magnétomètre + gyroscope) mesurent où il pointe réellement.
-3. L'app envoie à l'ESP32 la consigne (ou la correction) ; l'ESP32 déplace les moteurs.
-4. En mode suivi, la consigne est recalculée en continu pour compenser la rotation de la Terre.
+## Deux modes Wi-Fi
+
+| Mode | Usage | Adresse de l'interface |
+|------|-------|------------------------|
+| **Point d'accès** (par défaut) | Sur le terrain : l'ESP32 crée le réseau `AstroPointer` (mdp `astropointer`), téléphone et PC s'y connectent | http://192.168.4.1 |
+| **Réseau maison** | Les trois appareils sur la box | http://astropointer.local |
+
+Le mode se change depuis l'interface (**Réglages → Wi-Fi de l'ESP32**). Si le réseau maison est
+introuvable au démarrage, l'ESP32 repasse automatiquement en point d'accès. Secours : maintenir le
+bouton **BOOT** de l'ESP32 pendant sa mise sous tension force le point d'accès.
+
+L'app du téléphone trouve l'ESP32 toute seule dans les deux modes (192.168.4.1 ou annonce mDNS).
 
 ## Arborescence
 
-| Dossier     | Contenu                                             |
-|-------------|-----------------------------------------------------|
-| `firmware/` | Code ESP32 (PlatformIO, Arduino)                    |
-| `app/`      | Application Android (HTML/CSS/JS + Capacitor)       |
-| `docs/`     | Architecture, protocole Wi-Fi, câblage              |
-| `hardware/` | Pièces 3D, schémas, nomenclature                    |
+| Dossier     | Contenu                                                        |
+|-------------|----------------------------------------------------------------|
+| `firmware/` | ESP32 (PlatformIO) : Wi-Fi, serveur web, WebSocket, moteurs    |
+| `web/`      | Interface de pilotage (HTML/CSS/JS), servie par l'ESP32        |
+| `phone/`    | App Android Kotlin du téléphone capteur                        |
+| `docs/`     | Architecture, protocole, câblage                               |
+| `hardware/` | Pièces 3D, schémas, nomenclature                               |
 
-## Matériel
+## Mise en route
 
-- ESP32 DevKit (WROOM-32)
-- 2× moteur 28BYJ-48 (5 V) + 2× carte ULN2003
-- Alimentation 5 V ≥ 1 A séparée pour les moteurs (masse commune avec l'ESP32)
-- Téléphone Android avec GPS, magnétomètre et gyroscope
+1. **ESP32** — firmware puis interface (dans `firmware/`) :
+   ```bash
+   pio run -t upload        # firmware
+   pio run -t uploadfs      # interface web/ dans la mémoire de l'ESP32
+   pio device monitor       # affiche l'adresse au démarrage
+   ```
+2. **Téléphone capteur** — installer `phone/app/build/outputs/apk/debug/app-debug.apk`
+   (ou `cd phone && gradlew assembleDebug`), se connecter au Wi-Fi `AstroPointer`, lancer l'app,
+   fixer le téléphone sur la monture caméra arrière vers le ciel.
+3. **Pilotage** — sur le PC/la tablette, se connecter au même réseau et ouvrir http://192.168.4.1.
+   Choisir un astre, **Pointer**, **Suivre**.
 
-Voir [docs/cablage.md](docs/cablage.md) et [docs/protocole.md](docs/protocole.md).
+**Démo en ligne** (système simulé, sans matériel) : https://seguierjonathan.github.io/AstroPointer/
 
-## Démarrage rapide (firmware)
-
-```bash
-cd firmware
-pio run -t upload
-pio device monitor
-```
-
-## Démarrage rapide (application)
-
-```bash
-cd app
-npm install
-npm run dev      # test dans le navigateur (cocher « Monture simulée »)
-npm run apk      # APK Android
-```
-
-Détails dans [app/README.md](app/README.md).
-
-## Réseau
-
-Le firmware crée par défaut un point d'accès Wi-Fi `AstroPointer` (mdp `astropointer`),
-WebSocket sur `ws://192.168.4.1:81/`.
+Voir [docs/architecture.md](docs/architecture.md), [docs/protocole.md](docs/protocole.md),
+[docs/cablage.md](docs/cablage.md).

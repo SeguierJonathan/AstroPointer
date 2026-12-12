@@ -14,17 +14,18 @@ firmware/.pioenvs/
 firmware/.piolibdeps/
 firmware/include/secrets.h
 
-# --- App (HTML/JS + Capacitor) ---
-app/node_modules/
-app/android/.gradle/
-app/android/.kotlin/
-app/android/build/
-app/android/app/build/
-app/android/local.properties
+# --- App Android du téléphone (Gradle / Kotlin) ---
+phone/.gradle/
+phone/.kotlin/
+phone/build/
+phone/app/build/
+phone/local.properties
+phone/captures/
 *.apk
 *.aab
 *.keystore
 *.jks
 
 # --- Divers ---
+node_modules/
 *.log

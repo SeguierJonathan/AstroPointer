@@ -1,54 +1,54 @@
 # Architecture
 
-## Répartition des rôles
+## Trois éléments
 
-**Le téléphone est le cerveau, l'ESP32 est les muscles.**
+| Téléphone capteur (`phone/`, Kotlin) | ESP32 (`firmware/`) | Pilotage (`web/`, navigateur) |
+|---|---|---|
+| Fixé sur la monture, écran inaccessible | Point central, toujours allumé | PC, tablette ou autre téléphone |
+| Envoie orientation (10×/s) et GPS | Relaie le téléphone vers les pilotes | Carte du ciel, catalogue, calculs astro |
+| Retrouve l'ESP32 tout seul | Sert l'interface en http | Pointage, suivi, alignement, croix manuelle |
+| Mode « écran noir » | Pilote les moteurs, limites, arrêt | Réglages Wi-Fi de l'ESP32 |
 
-| Téléphone (HTML/JS + Capacitor)                     | ESP32                                     |
-|-----------------------------------------------------|-------------------------------------------|
-| GPS, heure, catalogue d'objets                      | Réception des consignes Wi-Fi             |
-| Calcul RA/Dec → azimut/hauteur (temps sidéral)      | Conversion degrés → pas                   |
-| Lecture de l'orientation réelle (capteurs fusionnés)| Mouvement des moteurs (accélération)      |
-| Boucle de correction (consigne − mesure)            | Limites, arrêt d'urgence, rattrapage de jeu|
-| Interface utilisateur                               | Retour de position                        |
+**Pourquoi l'ESP32 sert l'interface :** une page chargée depuis l'ESP32 en `http://` peut ouvrir le
+WebSocket `ws://` sans blocage du navigateur (le problème du https disparaît), et il n'y a rien à
+installer sur l'appareil de pilotage. Plusieurs pilotes peuvent être connectés en même temps.
 
-Garder les calculs astronomiques côté téléphone : plus de puissance, plus simple à mettre à jour.
+**Pourquoi Kotlin pour le téléphone :** accès direct aux capteurs Android (`TYPE_ROTATION_VECTOR`),
+au GPS et au réseau, sans les restrictions d'une page web ; l'app garde l'écran allumé.
 
 ## Capteurs du téléphone
 
-- Évènement web `deviceorientationabsolute` (basé sur `TYPE_ROTATION_VECTOR` d'Android : fusion
-  gyro + accéléro + magnétomètre déjà faite par le système). On en tire azimut (cap) et hauteur
-  (inclinaison) de l'axe de visée — voir `app/www/js/sensors.js`.
-- **Attention** : le magnétomètre est perturbé par les moteurs et l'acier à proximité. Prévoir :
-  - un alignement sur 1 ou 2 étoiles connues (on pointe à la main, on valide → offset corrigé) ;
-  - ensuite, se fier surtout aux pas comptés par l'ESP32, le téléphone servant de vérification.
-- Déclinaison magnétique : réglage manuel dans l'app (France ≈ +1 à +2° est) pour passer au nord vrai.
+- `TYPE_ROTATION_VECTOR` : fusion gyroscope + accéléromètre + magnétomètre faite par Android.
+  Le téléphone envoie le quaternion brut ; l'interface calcule la direction visée selon l'axe choisi
+  (caméra arrière par défaut) et la déclinaison magnétique (France ≈ +1 à +2° est).
+- **Le magnétomètre est perturbé par les moteurs et l'acier** à proximité. D'où l'alignement :
+  1. *Caler sur les capteurs* : la monture prend la direction mesurée par le téléphone ;
+  2. *Affiner sur une étoile* : on centre une étoile connue avec les flèches, puis on valide.
+  Ensuite on se fie aux pas comptés par l'ESP32 ; le téléphone sert de contrôle.
+- L'app doit rester au premier plan (Android coupe les capteurs des apps en arrière-plan) :
+  elle garde l'écran allumé et propose un écran noir à luminosité minimale.
 
 ## Calcul astronomique
 
-1. Coordonnées de l'objet : RA/Dec (catalogue Messier, étoiles brillantes) ou éphémérides (Lune, planètes).
-2. Temps sidéral local à partir de l'heure UTC et de la longitude.
-3. Angle horaire → azimut / hauteur via la latitude.
-4. Implémentation maison dans `app/www/js/astro.js` (formules de Meeus, éléments planétaires JPL),
-   vérifiée sur des évènements connus (équinoxe, pleine/nouvelle lune, oppositions de Jupiter et Mars).
+Dans `web/js/astro.js` (formules de Meeus, éléments planétaires JPL), vérifié sur des évènements
+connus (équinoxe, pleine/nouvelle lune, oppositions de Jupiter et Mars) :
+
+1. Coordonnées de l'objet : RA/Dec (catalogue) ou position calculée (Soleil, Lune, planètes).
+2. Temps sidéral local à partir de l'heure UTC et de la longitude (GPS du téléphone).
+3. Angle horaire → azimut / hauteur via la latitude, + réfraction, + parallaxe pour la Lune.
 
 ## Suivi de la rotation terrestre — 2 axes suffisent
 
-Une monture **alt-azimutale à 2 axes peut suivre un astre** : il suffit de recalculer az/alt
-régulièrement (ex. toutes les secondes) et de bouger les deux moteurs. C'est ce que font
-la plupart des télescopes « GoTo » grand public.
+Une monture alt-azimutale à 2 axes suit un astre en recalculant az/alt régulièrement (toutes les
+2 s par défaut). Ce qu'elle ne compense pas, c'est la **rotation de champ** (l'image tourne
+lentement) : gênant seulement en photo pose longue. Un 3ᵉ axe servirait alors de dérotateur.
 
-Ce que 2 axes ne compensent pas, c'est la **rotation de champ** : l'image tourne lentement
-autour du centre. Ça ne gêne pas pour viser ou regarder, seulement pour la photo en pose longue.
-Le 3ᵉ axe servirait alors de **dérotateur** (rotation du téléphone autour de son axe de visée),
-ou bien on passe à une **monture équatoriale** (un seul axe à faire tourner à vitesse sidérale).
+Aujourd'hui le suivi tourne dans l'interface de pilotage : le navigateur doit rester ouvert.
+Évolution possible : envoyer RA/Dec à l'ESP32 pour qu'il suive seul.
 
 ## Limites du 28BYJ-48
 
-- 2048 pas/tour en pas entier, 4096 en demi-pas (rapport réel ≈ 1:63,68 → ~4076 demi-pas).
-  ≈ 0,088°/demi-pas : largement suffisant pour viser.
-- Jeu mécanique (backlash) notable, ~1 à 3° : à compenser en approchant toujours la cible
-  dans le même sens, ou par une valeur de rattrapage configurable.
-- Couple faible : bien équilibrer le téléphone, ajouter une démultiplication (poulie/courroie
-  GT2 ou engrenages) améliore à la fois le couple et la précision.
-- Vitesse max ≈ 10–15 tr/min.
+- ~4076 demi-pas/tour → ≈ 0,088°/demi-pas : largement suffisant pour viser.
+- Jeu mécanique 1 à 3° : approcher la cible toujours dans le même sens, ou rattrapage configurable.
+- Couple faible : équilibrer le téléphone ; une démultiplication (courroie GT2, engrenages)
+  améliore couple et précision (`AZ_GEAR_RATIO` / `ALT_GEAR_RATIO` dans `firmware/include/config.h`).

@@ -1,9 +1,18 @@
 #pragma once
 
-// --- Wi-Fi (point d'accès) ---
+#define FIRMWARE_VERSION "0.2.0"
+
+// --- Wi-Fi ---
+// Mode point d'accès : l'ESP32 crée son propre réseau.
 #define AP_SSID     "AstroPointer"
 #define AP_PASSWORD "astropointer"   // 8 caractères minimum
-#define WS_PORT     81
+// Mode réseau maison : identifiants saisis depuis l'interface (stockés en mémoire).
+// Si la connexion échoue pendant ce délai, l'ESP32 repasse en point d'accès.
+#define STA_TIMEOUT_MS 15000
+// Nom sur le réseau : http://astropointer.local
+#define HOSTNAME "astropointer"
+// Bouton BOOT maintenu au démarrage = point d'accès forcé (secours)
+#define FORCE_AP_PIN 0
 
 // --- Broches ULN2003 (IN1, IN2, IN3, IN4) ---
 #define AZ_IN1  16
