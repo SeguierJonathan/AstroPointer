@@ -1,6 +1,6 @@
 #pragma once
 
-#define FIRMWARE_VERSION "0.2.0"
+#define FIRMWARE_VERSION "0.3.0"
 
 // --- Wi-Fi ---
 // Mode point d'accès : l'ESP32 crée son propre réseau.

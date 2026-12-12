@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#05070d">
   <title>AstroPointer</title>
   <link rel="stylesheet" href="css/style.css">
@@ -23,6 +23,24 @@
     </div>
   </header>
 
+  <nav class="tabbar">
+    <button class="tab active" data-view="sky">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l1.1 3.4 3.4 1.1-3.4 1.1L12 16.5l-1.1-3.4L7.5 12l3.4-1.1z"/></svg><span>Ciel</span>
+    </button>
+    <button class="tab" data-view="objects">
+      <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>Objets</span>
+    </button>
+    <button class="tab" data-view="control">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span>Contrôle</span>
+    </button>
+    <button class="tab" data-view="photo">
+      <svg viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6L16.5 7h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Photo</span><i class="tab-dot" id="tab-photo-dot" hidden></i>
+    </button>
+    <button class="tab" data-view="settings">
+      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Réglages</span>
+    </button>
+  </nav>
+
   <main>
     <!-- ───────────── Ciel ───────────── -->
     <section class="view active" id="view-sky">
@@ -31,58 +49,86 @@
         <div class="map-meta">
           <div><span class="k">Heure</span><span id="meta-time">--:--</span></div>
           <div><span class="k">TSL</span><span id="meta-lst">--h--</span></div>
+          <div class="sphere-only"><span class="k">Regard</span><span id="meta-view">—</span></div>
         </div>
         <div class="map-legend">
           <span><i class="lg-phone"></i>Téléphone</span>
           <span><i class="lg-mount"></i>Monture</span>
           <span><i class="lg-target"></i>Cible</span>
         </div>
+        <div class="map-tools">
+          <div class="segmented mini" id="sky-mode">
+            <button data-mode="dome">Dôme</button>
+            <button data-mode="sphere">360°</button>
+          </div>
+          <div class="sphere-only map-btns">
+            <button class="icon-btn" id="btn-follow" title="Suivre le téléphone" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5" class="fill"/></svg>
+            </button>
+            <button class="icon-btn" id="btn-look-target" title="Regarder la cible">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>
+            </button>
+            <button class="icon-btn" id="btn-zoom-in" title="Zoomer"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button>
+            <button class="icon-btn" id="btn-zoom-out" title="Dézoomer"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+          </div>
+        </div>
       </div>
 
-      <div class="card target" id="target-card">
-        <div class="target-empty">
-          <p>Aucune cible.</p>
-          <p class="muted">Touche un astre sur la carte ou choisis-le dans <a href="#" data-goto="objects">Objets</a>.</p>
-        </div>
-        <div class="target-body">
-          <div class="t-head">
-            <div>
-              <div class="t-kind" id="t-kind">Planète</div>
-              <h2 id="t-name">—</h2>
+      <div class="side">
+        <div class="card target" id="target-card">
+          <div class="target-empty">
+            <p>Aucune cible.</p>
+            <p class="muted">Touche un astre sur la carte ou choisis-le dans <a href="#" data-goto="objects">Objets</a>.</p>
+          </div>
+          <div class="target-body">
+            <div class="t-head">
+              <div>
+                <div class="t-kind" id="t-kind">Planète</div>
+                <h2 id="t-name">—</h2>
+              </div>
+              <canvas class="t-badge" id="t-badge" width="88" height="88"></canvas>
             </div>
-            <canvas class="t-badge" id="t-badge" width="88" height="88"></canvas>
-          </div>
-          <div class="t-grid">
-            <div><span class="k">Azimut</span><span class="v" id="t-az">—</span></div>
-            <div><span class="k">Hauteur</span><span class="v" id="t-alt">—</span></div>
-            <div><span class="k">Écart visée</span><span class="v" id="t-sep">—</span></div>
-          </div>
-          <div class="t-hint" id="t-hint"></div>
-          <div class="t-actions">
-            <button class="btn primary" id="btn-goto">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Pointer
+            <div class="t-grid">
+              <div><span class="k">Azimut</span><span class="v" id="t-az">—</span></div>
+              <div><span class="k">Hauteur</span><span class="v" id="t-alt">—</span></div>
+              <div><span class="k">Écart visée</span><span class="v" id="t-sep">—</span></div>
+            </div>
+            <div class="t-hint" id="t-hint"></div>
+            <div class="t-actions">
+              <button class="btn primary" id="btn-goto">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Pointer
+              </button>
+              <button class="btn toggle" id="btn-track" aria-pressed="false">
+                <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Suivre
+              </button>
+              <button class="btn danger" data-action="stop">Stop</button>
+            </div>
+            <button class="btn ghost wide t-photo" data-goto="photo">
+              <svg viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6L16.5 7h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/></svg>Photographier cette cible
             </button>
-            <button class="btn toggle" id="btn-track" aria-pressed="false">
-              <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Suivre
-            </button>
-            <button class="btn danger" data-action="stop">Stop</button>
           </div>
+        </div>
+        <div class="readouts wide-only">
+          <div class="ro phone"><span class="k">Téléphone</span><span class="v" id="ro-phone-2">—</span></div>
+          <div class="ro mount"><span class="k">Monture</span><span class="v" id="ro-mount-2">—</span></div>
         </div>
       </div>
     </section>
 
     <!-- ───────────── Objets ───────────── -->
     <section class="view" id="view-objects">
-      <div class="search">
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-        <input id="search" type="search" placeholder="Rechercher : Jupiter, M31, Véga…" autocomplete="off">
-      </div>
-      <div class="filters" id="filters">
-        <button class="pill active" data-filter="all">Tout</button>
-        <button class="pill" data-filter="solar">Système solaire</button>
-        <button class="pill" data-filter="star">Étoiles</button>
-        <button class="pill" data-filter="deep">Ciel profond</button>
-        <label class="pill switch"><input type="checkbox" id="only-visible" checked> Visibles</label>
+      <div class="objects-head">
+        <div class="search">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          <input id="search" type="search" placeholder="Rechercher : Jupiter, M31, Véga…" autocomplete="off">
+        </div>
+        <div class="filters" id="filters">
+          <button class="pill active" data-filter="all">Tout</button>
+          <button class="pill" data-filter="solar">Système solaire</button>
+          <button class="pill" data-filter="star">Étoiles</button>
+          <button class="pill" data-filter="deep">Ciel profond</button>
+          <label class="pill switch"><input type="checkbox" id="only-visible" checked> Visibles</label>
+        </div>
       </div>
       <ul class="objects" id="object-list"></ul>
     </section>
@@ -114,23 +160,130 @@
         </div>
       </div>
 
-      <div class="card">
-        <h3>Alignement</h3>
-        <ol class="steps">
-          <li>
-            <div><b>Caler sur les capteurs</b><span class="muted">La monture prend la direction mesurée par le téléphone.</span></div>
-            <button class="btn small" id="btn-sync-sensors">Caler</button>
-          </li>
-          <li>
-            <div><b>Affiner sur une étoile</b><span class="muted">Pointe une étoile brillante, centre-la avec les flèches, puis valide.</span></div>
-            <button class="btn small" id="btn-sync-target">Valider</button>
-          </li>
-        </ol>
+      <div class="col">
+        <div class="card">
+          <h3>Alignement</h3>
+          <ol class="steps">
+            <li>
+              <div><b>Caler sur les capteurs</b><span class="muted">La monture prend la direction mesurée par le téléphone.</span></div>
+              <button class="btn small" id="btn-sync-sensors">Caler</button>
+            </li>
+            <li>
+              <div><b>Affiner sur une étoile</b><span class="muted">Pointe une étoile brillante, centre-la avec les flèches, puis valide.</span></div>
+              <button class="btn small" id="btn-sync-target">Valider</button>
+            </li>
+          </ol>
+        </div>
+
+        <div class="row-actions">
+          <button class="btn ghost" id="btn-park">Parquer (N, horizon)</button>
+          <button class="btn ghost" id="btn-release">Relâcher les moteurs</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── Photo ───────────── -->
+    <section class="view" id="view-photo">
+      <div class="segmented photo-tabs" id="photo-tabs">
+        <button data-panel="capture" class="active">Prise de vue</button>
+        <button data-panel="gallery">Photos</button>
+        <button data-panel="stack">Empilement</button>
       </div>
 
-      <div class="row-actions">
-        <button class="btn ghost" id="btn-park">Parquer (N, horizon)</button>
-        <button class="btn ghost" id="btn-release">Relâcher les moteurs</button>
+      <div class="card panel" data-panel="capture">
+        <h3>Prise de vue <span class="cam-state" id="cam-state"></span></h3>
+        <p class="note" id="cam-note" hidden></p>
+        <div class="segmented" id="cap-frame">
+          <button data-frame="light" class="active">Brutes</button>
+          <button data-frame="dark">Noires (darks)</button>
+        </div>
+        <p class="muted small-text" id="cap-frame-help"></p>
+        <div class="grid2">
+          <label class="field"><span>Pose (s)</span><input id="cap-exp" type="number" step="0.1" min="0" inputmode="decimal"></label>
+          <label class="field"><span>ISO</span><input id="cap-iso" type="number" step="50" inputmode="numeric"></label>
+          <label class="field"><span>Nombre de poses</span><input id="cap-count" type="number" min="1" step="1" inputmode="numeric"></label>
+          <label class="field"><span>Pause entre poses (s)</span><input id="cap-interval" type="number" min="0" step="0.5" inputmode="decimal"></label>
+        </div>
+        <label class="field"><span>Nom de la série</span><input id="cap-label" placeholder="nom de la cible" autocomplete="off"></label>
+        <label class="field check" id="cap-raw-field" hidden><input type="checkbox" id="cap-raw"><span>RAW (DNG) en plus <small class="muted">pour Siril, DeepSkyStacker… (plus lent)</small></span></label>
+        <p class="muted small-text" id="cap-limits"></p>
+        <p class="cap-summary" id="cap-summary"></p>
+        <button class="btn primary wide" id="btn-capture">Lancer la série</button>
+        <p class="muted small-text tip">En suivi, la monture ne bouge pas pendant une pose : les corrections se font entre deux photos.</p>
+        <div class="progress" id="cap-progress" hidden>
+          <div class="bar"><i id="cap-bar"></i></div>
+          <div class="row"><span id="cap-status"></span><span id="cap-count-txt"></span></div>
+        </div>
+        <figure class="last-shot" id="last-shot" hidden>
+          <img id="last-img" alt="Dernière photo">
+          <figcaption id="last-cap"></figcaption>
+        </figure>
+      </div>
+
+      <div class="card panel" data-panel="gallery">
+        <h3>Photos</h3>
+        <div class="gal-actions">
+          <button class="btn small" id="btn-refresh">
+            <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Actualiser
+          </button>
+          <label class="btn small ghost file-btn">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Ajouter des fichiers
+            <input type="file" id="file-input" accept="image/*" multiple hidden>
+          </label>
+        </div>
+        <div id="gallery"></div>
+        <div class="sel-bar">
+          <span id="sel-count" class="muted"></span>
+          <div class="sel-actions">
+            <button class="btn small primary" id="btn-sel-stack">Empiler</button>
+            <button class="btn small" id="btn-sel-dl">Télécharger</button>
+            <button class="btn small danger" id="btn-sel-del">Supprimer</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card panel" data-panel="stack">
+        <h3>Empilement</h3>
+        <dl class="kv">
+          <dt>Brutes choisies</dt><dd id="st-lights">0</dd>
+          <dt>Noires choisies</dt><dd id="st-darks">0</dd>
+        </dl>
+        <div class="grid2">
+          <label class="field"><span>Méthode</span>
+            <select id="st-method">
+              <option value="sigma">Sigma-clipping</option>
+              <option value="mean">Moyenne</option>
+            </select>
+          </label>
+          <label class="field"><span>Résolution</span>
+            <select id="st-scale">
+              <option value="auto">Auto (≤ 4 Mpx)</option>
+              <option value="1">Pleine</option>
+              <option value="0.5">Moitié</option>
+              <option value="0.25">Quart</option>
+            </select>
+          </label>
+        </div>
+        <p class="muted small-text">Les photos sont alignées sur leurs étoiles (décalage et rotation du champ), puis moyennées. Le sigma-clipping écarte en plus les avions et satellites.</p>
+        <button class="btn primary wide" id="btn-stack" disabled>Empiler</button>
+        <div class="progress" id="st-progress" hidden>
+          <div class="bar"><i id="st-bar"></i></div>
+          <div class="row"><span id="st-status"></span></div>
+        </div>
+        <div class="result" id="st-result" hidden>
+          <canvas id="st-canvas"></canvas>
+          <label class="field check"><input type="checkbox" id="st-flatten" checked><span>Retirer le dégradé <small class="muted">pollution lumineuse, lune, horizon</small></span></label>
+          <label class="slider"><span>Fond</span><input type="range" id="st-black" min="-2" max="6" step="0.1"></label>
+          <label class="slider"><span>Étirement</span><input type="range" id="st-stretch" min="0" max="1" step="0.01"></label>
+          <label class="slider"><span>Saturation</span><input type="range" id="st-sat" min="0" max="2.5" step="0.05"></label>
+          <button class="btn wide" id="btn-export">
+            <svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>Télécharger le PNG
+          </button>
+          <details class="frames">
+            <summary>Détail des images</summary>
+            <table id="st-frames"></table>
+          </details>
+        </div>
       </div>
     </section>
 
@@ -142,10 +295,11 @@
         <dl class="kv">
           <dt>ESP32</dt><dd id="net-state">—</dd>
           <dt>Téléphone capteur</dt><dd id="net-phone">—</dd>
+          <dt>Appareil photo</dt><dd id="net-camera">—</dd>
           <dt>Appareils de pilotage</dt><dd id="net-controllers">—</dd>
         </dl>
         <label class="field" id="host-field"><span>Adresse de l'ESP32</span><input id="set-host" inputmode="url" placeholder="192.168.4.1"></label>
-        <label class="field check"><input type="checkbox" id="set-simulate"><span>Système simulé <small class="muted">monture + téléphone, pour tester sans matériel</small></span></label>
+        <label class="field check"><input type="checkbox" id="set-simulate"><span>Système simulé <small class="muted">monture + téléphone + appareil photo, pour tester sans matériel</small></span></label>
         <button class="btn small" id="btn-reconnect">Reconnecter</button>
       </div>
 
@@ -190,25 +344,14 @@
         <label class="field check"><input type="checkbox" id="set-refraction"><span>Tenir compte de la réfraction</span></label>
       </div>
 
-      <p class="about muted">AstroPointer 0.2 · <span id="fw-version"></span> calculs embarqués, fonctionne hors ligne.</p>
+      <p class="about muted">AstroPointer 0.3 · <span id="fw-version"></span> calculs embarqués, fonctionne hors ligne.</p>
     </section>
   </main>
 
-  <nav class="tabbar">
-    <button class="tab active" data-view="sky">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l1.1 3.4 3.4 1.1-3.4 1.1L12 16.5l-1.1-3.4L7.5 12l3.4-1.1z"/></svg>Ciel
-    </button>
-    <button class="tab" data-view="objects">
-      <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>Objets
-    </button>
-    <button class="tab" data-view="control">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Contrôle
-    </button>
-    <button class="tab" data-view="settings">
-      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Réglages
-    </button>
-  </nav>
-
+  <div class="viewer" id="viewer" hidden>
+    <img id="viewer-img" alt="">
+    <p id="viewer-cap"></p>
+  </div>
   <div class="toast" id="toast" role="status"></div>
   <script type="module" src="js/main.js"></script>
 </body>

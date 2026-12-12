@@ -56,6 +56,7 @@ std::map<uint32_t, Role> roles;       // id client WebSocket → rôle (manipul�
 String wifiMode = "ap";               // mode effectif : "ap" ou "sta"
 String wifiSsid;                      // réseau affiché à l'utilisateur
 String lastGps;                       // dernier message GPS du téléphone, renvoyé aux nouveaux pilotes
+String lastCamera;                    // dernières capacités de l'appareil photo du téléphone
 uint32_t lastPhoneMsg = 0;
 uint32_t restartAt = 0;
 
@@ -94,6 +95,14 @@ void sendToControllers(const String &msg) {
 bool phoneConnected() {
   for (auto &[id, role] : roles) if (role == ROLE_PHONE) return true;
   return false;
+}
+
+/** Transmet un message tel quel au(x) téléphone(s). Faux si aucun n'est connecté. */
+bool sendToPhone(const char *msg) {
+  bool sent = false;
+  for (auto &[id, role] : roles)
+    if (role == ROLE_PHONE) { ws.text(id, msg); sent = true; }
+  return sent;
 }
 
 int controllerCount() {
@@ -202,7 +211,19 @@ void handleEvent(const WsEvent &ev) {
   if (role == ROLE_PHONE) {
     lastPhoneMsg = millis();
     if (strstr(ev.text, "\"type\":\"gps\"")) lastGps = ev.text;
+    else if (strstr(ev.text, "\"type\":\"camera\"")) lastCamera = ev.text;
     sendToControllers(ev.text);
+    return;
+  }
+
+  // Commandes d'un pilote destinées au téléphone (appareil photo) : relais direct
+  if (role != ROLE_PHONE && strstr(ev.text, "\"to\":\"phone\"")) {
+    if (!sendToPhone(ev.text)) {
+      JsonDocument err;
+      err["type"] = "error";
+      err["msg"] = "téléphone non connecté";
+      sendTo(ev.client, err);
+    }
     return;
   }
 
@@ -216,6 +237,7 @@ void handleEvent(const WsEvent &ev) {
     if (roles[ev.client] == ROLE_CONTROLLER) {
       sendInfo(ev.client);
       if (lastGps.length()) ws.text(ev.client, lastGps);
+      if (lastCamera.length() && phoneConnected()) ws.text(ev.client, lastCamera);
     }
     broadcastStatus();
     return;

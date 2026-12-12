@@ -4,6 +4,8 @@ import { buildCatalog, LINES } from './catalog.js';
 import { Mount, servedByEsp } from './mount.js';
 import { PhoneSensors } from './sensors.js';
 import { SkyMap, PLANET_COLORS, drawMoonDisk } from './skymap.js';
+import { PhoneCamera } from './camera.js';
+import { initPhoto } from './photo.js';
 
 const $ = sel => document.querySelector(sel);
 const $$ = sel => [...document.querySelectorAll(sel)];
@@ -16,7 +18,8 @@ const state = { target: null, tracking: false, moonPhase: null, lst: 0, view: 's
 
 const mount = new Mount();
 const orient = new PhoneSensors(() => settings);   // téléphone fixé sur la monture, via l'ESP32
-const map = new SkyMap($('#skymap'), o => selectTarget(o));
+const camera = new PhoneCamera(mount);              // son appareil photo
+const map = new SkyMap($('#skymap'), o => selectTarget(o), () => renderSkyTools());
 
 function observerPos() {
   if (!settings.manualLoc && orient.gps) return { lat: orient.gps.lat, lon: orient.gps.lon };
@@ -147,6 +150,7 @@ function setTracking(on) {
   if (!on) return;
   if (!gotoTarget()) { setTracking(false); return; }
   trackTimer = setInterval(() => {
+    if (camera.exposing) return;   // pas de mouvement pendant une pose : correction après la photo
     computePositions();
     if (state.target.pos.alt < -5) { setTracking(false); toast(`${state.target.name} s'est couché, suivi arrêté.`); return; }
     mount.goto(state.target.pos.az, state.target.pos.alt);
@@ -250,7 +254,38 @@ function showView(name) {
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === name));
   if (name === 'sky') { map.resize(); invalidate(); }
   if (name === 'objects') renderList();
+  if (name === 'photo') photo.onShow();
 }
+
+// ───────────── Carte : dôme / vue 360° ─────────────
+function setSkyMode(mode) {
+  settings.skyMode = mode; saveSettings();
+  $$('#sky-mode button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  $('.map-wrap').classList.toggle('sphere', mode === 'sphere');
+  map.setMode(mode);
+  invalidate();
+  renderSkyTools();
+}
+function renderSkyTools() {
+  $('#btn-follow').setAttribute('aria-pressed', String(map.follow));
+  const v = map.view;
+  $('#meta-view').textContent = `${v.az.toFixed(0)}° · ${v.alt.toFixed(0)}° · champ ${v.fov.toFixed(0)}°`;
+}
+$$('#sky-mode button').forEach(b => b.addEventListener('click', () => setSkyMode(b.dataset.mode)));
+$('#btn-follow').addEventListener('click', () => {
+  if (!map.follow && !orient.fresh) toast('Pas de données du téléphone capteur.', true);
+  map.setFollow(!map.follow);
+  invalidate();
+});
+$('#btn-look-target').addEventListener('click', () => {
+  const t = state.target;
+  if (!t) { toast('Aucune cible.', true); return; }
+  map.setFollow(false);
+  map.lookAt(t.pos.az, Math.max(t.pos.alt, 5));
+  invalidate();
+});
+$('#btn-zoom-in').addEventListener('click', () => map.zoom(1 / 1.4));
+$('#btn-zoom-out').addEventListener('click', () => map.zoom(1.4));
 $$('.tab').forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
 $$('[data-goto]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); showView(a.dataset.goto); }));
 
@@ -273,8 +308,15 @@ function renderStatus() {
   const gpsOk = orient.gpsFresh && !settings.manualLoc;
   setChip('#chip-gps', gpsOk ? 'ok' : 'warn', gpsOk ? `GPS du téléphone ±${Math.round(orient.gps.acc)} m` : 'Position manuelle ou dernière connue');
 
-  $('#ro-phone').textContent = orient.fresh ? `${fmt(orient.az)} · ${fmt(orient.alt)}` : (mount.phone ? 'pas de données' : 'non connecté');
-  $('#ro-mount').textContent = mount.connected ? `${fmt(A.norm360(mount.az))} · ${fmt(mount.alt)}` : 'déconnectée';
+  const roPhone = orient.fresh ? `${fmt(orient.az)} · ${fmt(orient.alt)}` : (mount.phone ? 'pas de données' : 'non connecté');
+  const roMount = mount.connected ? `${fmt(A.norm360(mount.az))} · ${fmt(mount.alt)}` : 'déconnectée';
+  $('#ro-phone').textContent = $('#ro-phone-2').textContent = roPhone;
+  $('#ro-mount').textContent = $('#ro-mount-2').textContent = roMount;
+  $('#tab-photo-dot').hidden = !camera.busy;
+  const c = camera.caps;
+  $('#net-camera').textContent = !mount.phone ? '—' : !c ? 'pas d\'information'
+    : !c.permission ? 'non autorisée' : `${c.busy ? 'série en cours' : 'prête'}${c.manual ? '' : ' (auto)'}${c.ip ? ` · ${c.ip}:${c.port}` : ''}`;
+  $('#net-camera').className = c?.ok ? 'ok' : mount.phone ? 'bad' : '';
 
   const { lat, lon } = observerPos();
   $('#loc-info').textContent = settings.manualLoc
@@ -399,9 +441,14 @@ function toast(msg, error = false, duration = 2600) {
   toastTimer = setTimeout(() => el.classList.remove('show'), duration);
 }
 
+// ───────────── Photo ─────────────
+const photo = initPhoto({ camera, settings, saveSettings, toast, getTarget: () => state.target });
+for (const ev of ['caps', 'seq', 'shot']) camera.addEventListener(ev, renderStatus);
+
 // ───────────── Démarrage ─────────────
 applyNight();
 bindSettings();
+setSkyMode(settings.skyMode === 'sphere' ? 'sphere' : 'dome');
 $('#web-note').hidden = location.protocol !== 'https:';
 $('#host-field').hidden = servedByEsp;   // servie par l'ESP32 : l'adresse est connue
 setWifiMode('ap');
@@ -409,8 +456,8 @@ computePositions();
 connectMount();
 navigator.wakeLock?.request('screen').catch(() => {});
 
-// Liens directs pour le développement : #objets, #controle, #reglages, ?cible=jupiter
-const startView = { '#objets': 'objects', '#controle': 'control', '#reglages': 'settings' }[location.hash];
+// Liens directs pour le développement : #objets, #controle, #photo, #reglages, ?cible=jupiter
+const startView = { '#objets': 'objects', '#controle': 'control', '#photo': 'photo', '#reglages': 'settings' }[location.hash];
 const startTarget = byId[new URLSearchParams(location.search).get('cible')];
 if (startTarget) selectTarget(startTarget);
 if (startView) showView(startView);

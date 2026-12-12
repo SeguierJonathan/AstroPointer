@@ -21,6 +21,23 @@ appareil** (PC, tablette, autre téléphone) ; un **ESP32** fait le lien et comm
  └──────────────────────────────────────────────────────────┘
 ```
 
+## Fonctions de l'interface de pilotage
+
+- **Ciel** : carte en dôme (vue d'ensemble) ou **vue 360°** (on glisse pour regarder autour,
+  on pince ou on utilise la molette pour zoomer, suivi de la direction du téléphone).
+- **Objets** : catalogue (Système solaire, étoiles, Messier), recherche.
+- **Contrôle** : flèches, alignement sur les capteurs puis sur une étoile.
+- **Photo** : séries de poses avec l'appareil photo du téléphone (pose, ISO, nombre, intervalle,
+  images noires « darks », RAW DNG en option). Les photos sont ensuite téléchargées depuis le
+  téléphone puis **empilées dans le navigateur** : alignement sur les étoiles (décalage et rotation
+  de champ), soustraction des darks, sigma-clipping (avions, satellites), retrait du dégradé,
+  étirement, export PNG.
+- Interface adaptative : barre d'onglets en bas sur téléphone, barre latérale et colonnes sur
+  tablette et PC.
+
+Les photos transitent directement du téléphone vers l'appareil de pilotage
+(`http://<téléphone>:8181`), l'ESP32 ne relaie que les commandes.
+
 ## Deux modes Wi-Fi
 
 | Mode | Usage | Adresse de l'interface |

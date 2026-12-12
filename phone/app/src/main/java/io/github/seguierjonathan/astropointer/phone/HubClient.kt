@@ -1,6 +1,10 @@
 package io.github.seguierjonathan.astropointer.phone
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
@@ -50,9 +54,29 @@ class HubClient(context: Context, private val events: Events) {
     @Volatile var host: String? = null
         private set
 
+    // Le point d'accès de l'ESP32 n'a pas d'accès internet : sans précaution, Android envoie
+    // le trafic par les données mobiles. On attache donc l'app au réseau Wi-Fi.
+    private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val wifiCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            connectivity.bindProcessToNetwork(network)
+            main.post { if (running && state != State.CONNECTED) reconnect() }
+        }
+        override fun onLost(network: Network) {
+            if (connectivity.boundNetworkForProcess == network) connectivity.bindProcessToNetwork(null)
+        }
+    }
+
     fun start() {
         running = true
         multicastLock.acquire()
+        runCatching {
+            connectivity.registerNetworkCallback(
+                NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build(), wifiCallback)
+        }
         startDiscovery()
         connectNext()
     }
@@ -63,6 +87,8 @@ class HubClient(context: Context, private val events: Events) {
         socket?.close(1000, "fin")
         socket = null
         runCatching { nsd.stopServiceDiscovery(discoveryListener) }
+        runCatching { connectivity.unregisterNetworkCallback(wifiCallback) }
+        connectivity.bindProcessToNetwork(null)
         multicastLock.release()
     }
 

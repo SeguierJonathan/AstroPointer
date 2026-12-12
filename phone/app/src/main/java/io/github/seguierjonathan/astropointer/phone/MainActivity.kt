@@ -36,6 +36,8 @@ class MainActivity : Activity(), HubClient.Events {
     private lateinit var sensors: SensorSource
     private lateinit var gps: GpsSource
     private lateinit var hub: HubClient
+    private lateinit var camera: CameraSource
+    private lateinit var photoServer: PhotoServer
     private val main = Handler(Looper.getMainLooper())
     private var controllers = 0
 
@@ -46,6 +48,8 @@ class MainActivity : Activity(), HubClient.Events {
     private lateinit var aimText: TextView
     private lateinit var compassText: TextView
     private lateinit var gpsText: TextView
+    private lateinit var photoText: TextView
+    private lateinit var photoDetail: TextView
     private lateinit var hostInput: EditText
     private lateinit var blackout: View
 
@@ -68,12 +72,20 @@ class MainActivity : Activity(), HubClient.Events {
         hub = HubClient(this, this)
         hub.manualHost = getSharedPreferences("astropointer", MODE_PRIVATE).getString("host", "") ?: ""
 
+        val photoDir = java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES) ?: filesDir, "AstroPointer")
+            .apply { mkdirs() }
+        camera = CameraSource(this, photoDir) { msg -> main.post { hub.send(msg); refresh() } }
+        camera.permission = granted(Manifest.permission.CAMERA)
+        photoServer = PhotoServer(photoDir).also { it.start() }
+
         setContentView(buildUi())
 
         sensors.start()
         hub.start()
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) gps.start()
-        else requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+        if (granted(Manifest.permission.ACCESS_FINE_LOCATION)) gps.start()
+        val missing = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.CAMERA)
+            .filterNot { granted(it) }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
 
         main.post(sendLoop)
         main.post(uiLoop)
@@ -84,12 +96,20 @@ class MainActivity : Activity(), HubClient.Events {
         sensors.stop()
         gps.stop()
         hub.stop()
+        camera.release()
+        photoServer.stop()
         super.onDestroy()
     }
 
+    private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) gps.start()
+        if (granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)) gps.start()
+        camera.permission = granted(Manifest.permission.CAMERA)
+        sendCamera()
     }
+
+    private fun sendCamera() { hub.send(camera.capsJson(PhotoServer.localIp(), photoServer.port)) }
 
     @Deprecated("Bouton retour : on quitte d'abord l'écran noir")
     override fun onBackPressed() {
@@ -122,13 +142,35 @@ class MainActivity : Activity(), HubClient.Events {
     }
 
     override fun onConnection(state: HubClient.State, host: String?) {
-        if (state == HubClient.State.CONNECTED) gps.last?.let { sendGps(it) } // le GPS connu tout de suite
-        else controllers = 0
+        if (state == HubClient.State.CONNECTED) {
+            gps.last?.let { sendGps(it) } // le GPS connu tout de suite
+            sendCamera()
+        } else controllers = 0
         refresh()
     }
 
     override fun onMessage(msg: JSONObject) {
         if (msg.optString("type") == "status") controllers = msg.optInt("controllers", 0)
+        if (msg.optString("to") != "phone") return
+        when (msg.optString("cmd")) {
+            "camera" -> sendCamera()
+            "capture" -> camera.start(CameraSource.Params(
+                expMs = msg.optDouble("exp", 1000.0),
+                iso = msg.optInt("iso", 800),
+                count = msg.optInt("count", 1),
+                intervalS = msg.optDouble("interval", 1.0),
+                dark = msg.optString("frame") == "dark",
+                label = CameraSource.cleanLabel(msg.optString("label")),
+                raw = msg.optBoolean("raw", false),
+            ))
+            "captureStop" -> camera.stop()
+            "deletePhotos" -> {
+                val arr = msg.optJSONArray("names") ?: JSONArray()
+                val n = camera.delete((0 until arr.length()).map { arr.optString(it) })
+                hub.send(JSONObject().put("type", "deleted").put("count", n))
+            }
+        }
+        refresh()
     }
 
     // ───── Affichage ─────
@@ -177,7 +219,27 @@ class MainActivity : Activity(), HubClient.Events {
         val loc = gps.last
         gpsText.text = if (loc == null) "En attente de la position…"
         else String.format(Locale.FRANCE, "%.5f, %.5f   ±%.0f m", loc.latitude, loc.longitude, loc.accuracy)
+
+        photoText.text = when {
+            !camera.permission -> "Caméra non autorisée"
+            camera.busy -> camera.progress
+            camera.progress.isNotEmpty() -> camera.progress
+            else -> "Prêt"
+        }
+        photoText.setTextColor(if (camera.busy) accent else fg)
+        if (now - lastPhotoInfo > 3000) {   // compter les fichiers : pas à chaque rafraîchissement
+            lastPhotoInfo = now
+            val ip = PhotoServer.localIp()
+            photoDetail.text = String.format(Locale.FRANCE, "%d photo(s) sur le téléphone · pose %s à %s · ISO %d–%d%s\nPhotos servies sur http://%s:%d",
+                camera.photoCount(), fmtExp(camera.expMinMs), fmtExp(camera.expMaxMs), camera.isoMin, camera.isoMax,
+                if (camera.manual) "" else " (pose manuelle non gérée : automatique)",
+                ip ?: "?", photoServer.port)
+        }
     }
+
+    private var lastPhotoInfo = 0L
+    private val now get() = android.os.SystemClock.uptimeMillis()
+    private fun fmtExp(ms: Double) = if (ms >= 1000) String.format(Locale.FRANCE, "%.1f s", ms / 1000) else String.format(Locale.FRANCE, "1/%.0f s", 1000 / ms)
 
     private fun setBlackout(on: Boolean) {
         blackout.visibility = if (on) View.VISIBLE else View.GONE
@@ -227,6 +289,12 @@ class MainActivity : Activity(), HubClient.Events {
         val gpsCard = card("POSITION")
         gpsText = value(16f).also { gpsCard.addView(it) }
         column.addView(gpsCard)
+
+        // Photos (pilotées depuis l'interface web)
+        val photoCard = card("PHOTOS")
+        photoText = value(18f).also { photoCard.addView(it) }
+        photoDetail = small().also { photoCard.addView(it) }
+        column.addView(photoCard)
 
         // Adresse manuelle
         val hostCard = card("ADRESSE DE L'ESP32")

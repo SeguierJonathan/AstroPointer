@@ -58,6 +58,35 @@ Un client qui envoie une commande sans s'être identifié est traité comme un p
 - `status` : à tous, 1 fois/s, 5 fois/s pendant un mouvement, et après chaque commande.
 - `info` : au pilote, après son `hello` ou sur demande.
 
+## Appareil photo du téléphone
+
+Les commandes portent `"to":"phone"` : l'ESP32 les transmet telles quelles au téléphone
+(ou répond `{"type":"error","msg":"téléphone non connecté"}`).
+
+| Pilote → téléphone | Effet |
+|--------------------|-------|
+| `{"to":"phone","cmd":"capture","exp":2000,"iso":800,"count":20,"interval":1,"frame":"light","label":"M31","raw":false}` | Série de poses (`exp` en ms, `interval` en s, `frame` : `light` ou `dark`) |
+| `{"to":"phone","cmd":"captureStop"}` | Arrêt après la pose en cours |
+| `{"to":"phone","cmd":"deletePhotos","names":["…jpg"]}` | Supprimer des photos |
+| `{"to":"phone","cmd":"camera"}` | Redemander les capacités |
+
+| Téléphone → pilotes (relayé) | Quand |
+|------------------------------|-------|
+| `{"type":"camera","ok":true,"permission":true,"manual":true,"raw":true,"expMin":0.001,"expMax":30000,"isoMin":50,"isoMax":3200,"width":4000,"height":3000,"busy":false,"ip":"192.168.4.2","port":8181}` | À la connexion (gardé par l'ESP32 pour les nouveaux pilotes) |
+| `{"type":"seq","state":"started\|done\|stopped\|error","index":3,"count":20,"msg":"…"}` | Début et fin de série |
+| `{"type":"shot","state":"exposing","index":3,"count":20,"exp":2000,"iso":800,"dark":false}` | Début de pose (la monture ne bouge pas pendant la pose) |
+| `{"type":"shot","state":"saved","index":3,"count":20,"name":"M31_L_20261212-223015_003_2000ms_ISO800.jpg","dng":false}` | Photo enregistrée |
+| `{"type":"deleted","count":2}` | Après suppression |
+
+Les photos ne passent pas par l'ESP32 : l'appareil de pilotage les télécharge directement sur le
+mini serveur http du téléphone (`http://<ip>:<port>`, en-tête CORS `*`) :
+
+| Requête | Réponse |
+|---------|---------|
+| `GET /photos` | `[{"name":"…jpg","size":123456,"time":1765578615000,"dng":true}]`, plus récentes d'abord |
+| `GET /photos/<nom>` | Le fichier (`.jpg`, ou `.dng` du même nom) |
+| `GET /thumbs/<nom>.jpg` | Vignette ~480 px |
+
 ## Découverte
 
 - Point d'accès : l'ESP32 est toujours en `192.168.4.1`.
