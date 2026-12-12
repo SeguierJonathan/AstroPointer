@@ -8,6 +8,7 @@
 //   error   : message d'erreur de l'ESP32 (detail = texte)
 //   restarting : l'ESP32 redémarre (changement de Wi-Fi)
 import { norm180 } from './astro.js';
+import { SimCamera } from './simcam.js';
 
 /** L'interface est-elle servie par l'ESP32 lui-même ? */
 export const servedByEsp = location.protocol === 'http:' && !['localhost', '127.0.0.1', ''].includes(location.hostname);
@@ -80,6 +81,7 @@ export class Mount extends EventTarget {
         this.emit('info', msg);
         break;
       case 'orient': case 'gps': case 'restarting':
+      case 'camera': case 'shot': case 'seq': case 'deleted':   // appareil photo du téléphone
         this.emit(msg.type, msg);
         break;
       case 'error':
@@ -140,14 +142,16 @@ class SimSystem {
     this.offset = { az: 3.2, alt: -1.4 }; // défaut de montage du téléphone, pour l'alignement
     this.timer = setInterval(() => this.step(0.05), 50);
     this.orientTimer = setInterval(() => this.sendOrient(), 100);
+    this.camera = new SimCamera(hub);
     setTimeout(() => {
       hub.receive({ type: 'info', mode: 'sim', ssid: 'simulation', ip: '—', host: '—', version: 'sim' });
       const s = JSON.parse(localStorage.getItem('astropointer.settings') || '{}');
       hub.receive({ type: 'gps', lat: s.lat ?? 46.6, lon: s.lon ?? 2.4, acc: 8 });
       this.report();
+      hub.receive(this.camera.caps());
     }, 0);
   }
-  destroy() { clearInterval(this.timer); clearInterval(this.orientTimer); }
+  destroy() { clearInterval(this.timer); clearInterval(this.orientTimer); this.camera.destroy(); }
   get moving() { return this.az !== this.tAz || this.alt !== this.tAlt; }
   report() {
     this.hub.receive({ type: 'status', az: this.az, alt: this.alt, moving: this.moving, phone: true, controllers: 1 });
@@ -158,6 +162,7 @@ class SimSystem {
   }
 
   handle(m) {
+    if (m.to === 'phone') { this.camera.handle(m); return; }
     switch (m.cmd) {
       case 'goto':
         this.tAz = this.az + norm180(m.az - this.az);

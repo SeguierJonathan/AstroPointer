@@ -11,6 +11,15 @@ const DEFAULTS = {
   manualLoc: false,
   lat: 46.6,                // dernière position connue (ou saisie manuelle)
   lon: 2.4,
+  skyMode: 'dome',          // carte : 'dome' (vue d'ensemble) ou 'sphere' (vue 360°)
+  // prise de vue
+  capExp: 2,                // pose, secondes
+  capIso: 800,
+  capCount: 20,
+  capInterval: 1,           // pause entre deux poses, secondes
+  capRaw: false,
+  stackMethod: 'sigma',
+  stackScale: 'auto',
 };
 
 let stored = {};
